@@ -1,0 +1,52 @@
+plugins { id 'com.android.application' }
+
+def releaseStorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+def releaseStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+
+android {
+    namespace 'tr.ilkvakit.mobile'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'tr.ilkvakit.mobile'
+        minSdk 26
+        targetSdk 35
+        versionCode 8
+        versionName '0.1.7'
+    }
+
+    signingConfigs {
+        githubRelease {
+            if (releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.githubRelease
+            minifyEnabled false
+        }
+    }
+}
+
+tasks.register('verifyGithubReleaseSigning') {
+    doLast {
+        def missing = []
+        if (!releaseStorePath || !file(releaseStorePath).isFile()) missing.add('ANDROID_KEYSTORE_PATH')
+        if (!releaseStorePassword) missing.add('ANDROID_KEYSTORE_PASSWORD')
+        if (!releaseKeyAlias) missing.add('ANDROID_KEY_ALIAS')
+        if (!releaseKeyPassword) missing.add('ANDROID_KEY_PASSWORD')
+        if (!missing.isEmpty()) throw new GradleException('GitHub release imzalama ayarı eksik: ' + missing.join(', '))
+    }
+}
+
+tasks.matching { it.name == 'assembleRelease' }.configureEach {
+    dependsOn tasks.named('verifyGithubReleaseSigning')
+}
